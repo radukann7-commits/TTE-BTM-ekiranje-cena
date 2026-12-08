@@ -162,11 +162,35 @@ def read_btm():
 
 
 def xml_download(url, label):
-    r = requests.get(url, timeout=120, headers={"User-Agent": "Mozilla/5.0"})
-    r.raise_for_status()
+    # Dijagnostika API odgovora: ne ispisujemo URL ni API ključ.
+    r = requests.get(
+        url,
+        timeout=120,
+        headers={
+            "User-Agent": "Mozilla/5.0 (compatible; TTEPriceComparison/1.0)",
+            "Accept": "application/xml,text/xml,*/*",
+        },
+    )
+    print(f"{label}: HTTP status = {r.status_code}")
+    print(f"{label}: Content-Type = {r.headers.get('Content-Type', 'nije naveden')}")
+    print(f"{label}: Server = {r.headers.get('Server', 'nije naveden')}")
+    if r.headers.get("CF-Ray"):
+        print(f"{label}: Cloudflare Ray ID = {r.headers.get('CF-Ray')}")
+    if not r.ok:
+        preview = re.sub(r"(?i)(api_key=)[^&\\s'\"]+", r"\\1[SAKRIVEN]", r.text[:700])
+        preview = re.sub(r"(?is)<script.*?</script>", "[script uklonjen]", preview)
+        print(f"{label}: odgovor servera (prvih 700 znakova): {preview}")
+        r.raise_for_status()
     if not r.content:
         raise Exception(f"{label}: XML je prazan.")
-    ET.fromstring(r.content)
+    try:
+        ET.fromstring(r.content)
+    except ET.ParseError as exc:
+        preview = re.sub(r"(?is)<script.*?</script>", "[script uklonjen]", r.text[:700])
+        print(f"{label}: odgovor nije validan XML. Početak odgovora: {preview}")
+        raise Exception(
+            f"{label}: server nije vratio validan XML (moguća browser/anti-bot provera)."
+        ) from exc
     return r.content
 
 
